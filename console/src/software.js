@@ -82,7 +82,10 @@ export async function softwareCall(id, method, path, body, opts) {
     if (!out || typeof out !== 'object') return { status: 502, body: asleep(id) };
     return { status: r.status, body: out };
   } catch (e) {
-    return { status: 502, body: asleep(id) };
+    /* 2.1 — it may have arrived (it took too long, or the line dropped after it went): never sent again by itself */
+    const code = String((e && e.cause && e.cause.code) || (e && e.code) || '');
+    const unsure = method !== 'GET' && (e.name === 'AbortError' || /ECONNRESET|UND_ERR_SOCKET|EPIPE|UND_ERR_CLOSED/.test(code));
+    return { status: 502, body: Object.assign(asleep(id), unsure ? { unsure: true } : {}) };
   } finally {
     clearTimeout(timer);
   }

@@ -13,13 +13,15 @@ export async function weightCompanies(fresh) {
   if (!fresh && companiesSeen && Date.now() - companiesSeen.at < KEEP_MS) return companiesSeen.out;
   const r = await softwareCall('weight', 'GET', '/admin/api/licences');
   let out;
-  if (r.status === 200 && Array.isArray(r.body.companies)) {
-    out = { ok: true, companies: r.body.companies.filter((c) => !c.deleted_at).map((c) => ({
-      id: String(c.id), name: c.name, gstin: c.gstin || '', plan: String(c.plan || 'PRO').toUpperCase(),
-      isDemo: c.is_demo === true, expiresAt: c.expires_at || null, seats: parseInt(c.seats, 10) || 1 })) };
-  } else out = { ok: false, companies: [], error: r.body.error, message: r.body.message };
+  out = r.status === 200 && Array.isArray(r.body.companies) ? weightFromLicences(r.body) : { ok: false, companies: [], error: r.body.error, message: r.body.message };
   companiesSeen = { at: Date.now(), out };
   return out;
+}
+/* 2.1 — the same list from a /admin/api/licences body (the console's own copy) */
+export function weightFromLicences(body) {
+  return { ok: true, companies: body.companies.filter((c) => !c.deleted_at).map((c) => ({
+    id: String(c.id), name: c.name, gstin: c.gstin || '', plan: String(c.plan || 'PRO').toUpperCase(),
+    isDemo: c.is_demo === true, expiresAt: c.expires_at || null, seats: parseInt(c.seats, 10) || 1 })) };
 }
 export function forgetWeight() { companiesSeen = null; plansSeen = null; }
 

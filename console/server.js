@@ -43,5 +43,5 @@ if (process.argv[1] && process.argv[1].endsWith('server.js')) {
     fetch(urlOf(s.id) + '/health', { signal: AbortSignal.timeout(90000) })
       .then((r) => console.log('[console] woke ' + s.id + ' ' + r.status + ' in ' + Math.round((Date.now() - t) / 1000) + ' s'), () => console.log('[console] ' + s.id + ' did not answer'));
   }), () => {});
-  if (process.env.DATABASE_URL) ensureSchema().then(() => console.log('[console] schema ready'), (e) => console.error('[console] schema', e.message));
+  if (process.env.DATABASE_URL) ensureSchema().then(() => { console.log('[console] schema ready'); return import('./src/changes.js').then((m) => m.resumeChanges()); }, (e) => console.error('[console] schema', e.message));
 }

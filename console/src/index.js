@@ -19,6 +19,8 @@ import { listProducts, remoteAction, consoleLinks, listRules, setRules, listPlan
 import { listPayments, paymentAction } from './payments.js';
 import { getSettings as invoiceSettings, saveSettings as saveInvoiceSettings, listInvoices, invoiceAction } from './invoices.js';
 import { REMOTE_IDS } from './software.js';
+import { snapshot, refresh, forgetMirror } from './mirror.js';
+import { addChange, listChanges, changeAction, useApp } from './changes.js';
 import { timingSafeEqual, createHash } from 'node:crypto';
 
 export const KEY_MIN = 16;
@@ -105,7 +107,7 @@ async function readJson(request) {
   try { const t = await request.text(); return t ? JSON.parse(t) : {}; } catch (e) { return {}; }
 }
 
-export default {
+const app = {
   async fetch(request) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
@@ -122,6 +124,10 @@ export default {
       const who = caller(request).app;
       const own = async (fn) => { await ensureSchema(); return fn(); };
 
+      /* 2.1 — everything a console shows, from the console's own copy, in one answer */
+      if (path === '/admin/api/snapshot' && method === 'GET') return json(await own(() => snapshot(url.searchParams.get('fresh') === '1')));
+      if (path === '/admin/api/changes' && method === 'GET') return json(await own(() => listChanges(Object.fromEntries(url.searchParams.entries()))));
+      if (path === '/admin/api/changes' && method === 'POST') { const b = await readJson(request); const o = await own(() => (b.action ? changeAction(b) : addChange(b, who))); return json(o.body, o.httpStatus); }
       if (path === '/admin/api/products' && method === 'GET') return json(await own(() => listProducts(url.searchParams.get('software'))));
       if (method === 'POST' && REMOTE_IDS.indexOf(path.slice('/admin/api/'.length)) >= 0) {
         const b = await readJson(request);
@@ -147,3 +153,6 @@ export default {
     }
   }
 };
+useApp(app);
+export default app;
+export { refresh as refreshMirror, forgetMirror };

@@ -61,8 +61,16 @@ export function ensureSchema() {
         round_off NUMERIC(6,2) NOT NULL DEFAULT 0, total NUMERIC(14,2) NOT NULL, total_words TEXT, intra BOOLEAN, place TEXT, notes TEXT,
         via TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), cancelled_at TIMESTAMPTZ, cancel_reason TEXT)`);
       await q(`CREATE INDEX IF NOT EXISTS console_invoices_payment ON console.invoices (payment_id)`);
+      /* 2026-11-22 (2.1) — the console's own copy of each software's list, and changes applied behind */
+      await q(`CREATE TABLE IF NOT EXISTS console.mirror (key TEXT PRIMARY KEY, body JSONB NOT NULL, read_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+      await q(`CREATE TABLE IF NOT EXISTS console.changes (
+        id BIGSERIAL PRIMARY KEY, client_id TEXT UNIQUE, label TEXT NOT NULL, cust TEXT, software TEXT, kind TEXT NOT NULL DEFAULT 'change',
+        steps JSONB NOT NULL, step INTEGER NOT NULL DEFAULT 0, results JSONB NOT NULL DEFAULT '{}', notes JSONB NOT NULL DEFAULT '[]',
+        state TEXT NOT NULL DEFAULT 'waiting', message TEXT, tries INTEGER NOT NULL DEFAULT 0, via TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(), started_at TIMESTAMPTZ, done_at TIMESTAMPTZ, took_ms INTEGER, next_try_at TIMESTAMPTZ)`);
+      await q(`CREATE INDEX IF NOT EXISTS console_changes_waiting ON console.changes (state, id)`);
       /* Supabase: nobody but this service reaches these through the public API */
-      for (const t of ['product_links', 'customer_payments', 'events', 'settings', 'invoice_counters', 'invoices']) {
+      for (const t of ['product_links', 'customer_payments', 'events', 'settings', 'invoice_counters', 'invoices', 'mirror', 'changes']) {
         try { await q(`ALTER TABLE console.${t} ENABLE ROW LEVEL SECURITY`); } catch (e) { /* not Supabase */ }
       }
     })().catch((e) => { ready = null; throw e; });

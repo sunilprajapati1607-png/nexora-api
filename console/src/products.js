@@ -34,13 +34,19 @@ function shown(id, c, owner, via) {
 }
 
 async function remoteProduct(id, ours, known) {
-  const out = Object.assign({}, PRODUCTS.find((p) => p.id === id), { ok: false, companies: [] });
   const r = await softwareCall(id, 'GET', '/admin/api/companies');
+  return remoteFromBody(id, r.status === 200 ? r.body : null, ours, known, r.status === 200 ? null : r.body);
+}
+/* 2.1 — the same, from a body kept in the console's own copy (mirror.js); deleted companies listed apart (Restore) */
+export async function remoteFromBody(id, body, ours, known, err) {
+  const out = Object.assign({}, PRODUCTS.find((p) => p.id === id), { ok: false, companies: [], deleted: [] });
+  const r = { status: body && Array.isArray(body.companies) ? 200 : 502, body: body || err || {} };
   if (r.status === 200 && Array.isArray(r.body.companies)) {
     const links = await linksOf(id);
     const byGst = new Map();
     ours.forEach((x) => { const k = gstKey(x.gstin); if (k) byGst.set(k, byGst.has(k) ? '' : String(x.id)); });
     out.ok = true;
+    out.deleted = r.body.companies.filter((c) => c.deletedAt).map((c) => ({ id: c.id, name: c.name, gstin: c.gstin || '', deletedAt: c.deletedAt, state: c.state, product: id }));
     out.companies = r.body.companies.filter((c) => !c.deletedAt).map((c) => {
       const rid = String(c.id);
       if (links.has(rid)) { const to = links.get(rid); return shown(id, c, to && known.has(to) ? to : null, 'hand'); }
@@ -75,7 +81,8 @@ export async function consoleLinks() {
   return out;
 }
 
-const COMPANY_ACTIONS = new Set(['create', 'update', 'suspend', 'resume', 'adminuser', 'usersignout', 'passcode']);
+/* 2.1 — delete (kept 30 days) and undelete: each software's own service answers them once it has them; until then it says Unknown action */
+const COMPANY_ACTIONS = new Set(['create', 'update', 'suspend', 'resume', 'adminuser', 'usersignout', 'passcode', 'delete', 'undelete']);
 const DEVICE_ACTIONS = new Set(['revoke', 'restore']);
 
 /** POST /admin/api/fabric | erp | consult — { action, id, ... } → { httpStatus, body } */
